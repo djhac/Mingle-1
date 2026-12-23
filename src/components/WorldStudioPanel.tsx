@@ -519,12 +519,17 @@ export const WorldStudioPanel: React.FC<WorldStudioPanelProps> = ({
     setConsoleOpen(true);
     onLog('info', `MingleFlow AI: "${text}"`);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'Mingle',
+      };
+      if (authToken && authToken !== '__cookie__') {
+        headers.Authorization = `Bearer ${authToken}`;
+      }
       const resp = await fetch('/api/studio/ai', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'include',
+        headers,
         body: JSON.stringify({
           prompt: text,
           roomObjects: roomObjectRefs,

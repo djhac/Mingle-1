@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Copy,
   Crown,
+  Globe,
   Hash,
   Headphones,
   HeadphoneOff,
@@ -1289,6 +1290,36 @@ export default function App() {
         >
           <UserIcon className="w-5 h-5" />
         </button>
+
+        {(() => {
+          const worldSrv = servers.find((s) =>
+            s.channels.some((c) => c.id === 'ch-world' || c.roomState?.theme === 'world')
+          );
+          const worldCh = worldSrv?.channels.find(
+            (c) => c.id === 'ch-world' || c.roomState?.theme === 'world'
+          );
+          if (!worldSrv || !worldCh) return null;
+          const active = view === 'channel' && selectedChannelId === worldCh.id;
+          return (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedServerId(worldSrv.id);
+                setSelectedChannelId(worldCh.id);
+                setView('channel');
+                joinVoiceOrRoom(worldCh);
+              }}
+              title="Mingle World"
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#2ba89a] text-white ring-2 ring-[#66e0ab]/50'
+                  : 'bg-[#232833] text-[#5eead4] hover:bg-[#2c3342]'
+              }`}
+            >
+              <Globe className="w-5 h-5" />
+            </button>
+          );
+        })()}
 
         <div className="w-8 h-px bg-[#2b313e] my-0.5" />
 

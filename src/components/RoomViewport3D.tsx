@@ -458,8 +458,11 @@ export function RoomViewport3D({
     }
     if (!authToken) return;
     let cancelled = false;
+    const studioHeaders: Record<string, string> = { 'X-Requested-With': 'Mingle' };
+    if (authToken !== '__cookie__') studioHeaders.Authorization = `Bearer ${authToken}`;
     fetch(`/api/studio/${encodeURIComponent(channel.id)}`, {
-      headers: { Authorization: `Bearer ${authToken}` },
+      credentials: 'include',
+      headers: studioHeaders,
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { bundle?: RoomStudioBundle } | null) => {
@@ -2781,12 +2784,15 @@ export function RoomViewport3D({
             if (!authToken || studioSaving) return;
             setStudioSaving(true);
             try {
+              const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'Mingle',
+              };
+              if (authToken !== '__cookie__') headers.Authorization = `Bearer ${authToken}`;
               const resp = await fetch(`/api/studio/${encodeURIComponent(channel.id)}`, {
                 method: 'PUT',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${authToken}`,
-                },
+                credentials: 'include',
+                headers,
                 body: JSON.stringify({ bundle: studioBundle }),
               });
               const data = (await resp.json().catch(() => ({}))) as { bundle?: RoomStudioBundle; error?: string };
@@ -2808,12 +2814,15 @@ export function RoomViewport3D({
             if (!authToken || studioApplying) return;
             setStudioApplying(true);
             try {
+              const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'Mingle',
+              };
+              if (authToken !== '__cookie__') headers.Authorization = `Bearer ${authToken}`;
               const resp = await fetch('/api/studio/apply', {
                 method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${authToken}`,
-                },
+                credentials: 'include',
+                headers,
                 body: JSON.stringify({ roomId: channel.id, bundle: studioBundle }),
               });
               const data = (await resp.json().catch(() => ({}))) as {
@@ -2886,12 +2895,15 @@ export function RoomViewport3D({
                 return;
               }
               if (authToken) {
+                const headers: Record<string, string> = {
+                  'Content-Type': 'application/json',
+                  'X-Requested-With': 'Mingle',
+                };
+                if (authToken !== '__cookie__') headers.Authorization = `Bearer ${authToken}`;
                 const resp = await fetch(`/api/studio/${encodeURIComponent(channel.id)}/import`, {
                   method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${authToken}`,
-                  },
+                  credentials: 'include',
+                  headers,
                   body: JSON.stringify({ bundle: sanitized }),
                 });
                 const data = (await resp.json().catch(() => ({}))) as { bundle?: RoomStudioBundle; error?: string };
