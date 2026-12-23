@@ -1,0 +1,10 @@
+// === mflow:main.mflow ===
+// MingleFlow (.mflow) — Committed scripts for Mingle World (ch-world).
+// Edit inside World Studio and click "Apply to Code" to update this file.
+state glowOn: bool = true;
+
+// Examples:
+// on click @lamp_01 { toggle glow; sound "click"; }
+// on click @portal_cinema { teleport "cinema"; say "Welcome to Cinema"; }
+// on near @djhac 4m { open door @gate_01; }
+// every 2s { spin @wheel by 15deg; }

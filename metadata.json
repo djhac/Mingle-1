@@ -1,0 +1,6 @@
+{
+  "name": "Mingle",
+  "description": "Real-time messenger, voice channels, direct messaging, free Nitro perks, and 3D Rec Room-style spatial hangout rooms.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

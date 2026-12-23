@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #14161a;
+  --color-rail: #191c22;
+  --color-sidebar: #1e222a;
+  --color-surface: #252a34;
+  --color-surface-hover: #2d333f;
+  --color-hairline: #303744;
+  --color-accent: #5b7cfa;
+  --color-accent-hover: #4969ea;
+  --color-nitro: #e8b84b;
+  --color-ink: #eef1f6;
+  --color-muted: #98a2b3;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #14161a;
+  color: #eef1f6;
+  font-family: var(--font-sans);
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #303744;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #424c5e;
+}
+
+/* Animated custom emojis */
+@keyframes emoji-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4px) scale(1.08); }
+}
+@keyframes emoji-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes emoji-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.9; }
+}
+@keyframes emoji-wiggle {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes emoji-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-3px) rotate(3deg); }
+}
+@keyframes emoji-rainbow {
+  0% { filter: hue-rotate(0deg); transform: scale(1); }
+  50% { filter: hue-rotate(180deg); transform: scale(1.08); }
+  100% { filter: hue-rotate(360deg); transform: scale(1); }
+}
+@keyframes emoji-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px) rotate(-4deg); }
+  75% { transform: translateX(2px) rotate(4deg); }
+}
+@keyframes emoji-flash {
+  0%, 100% { filter: brightness(1); transform: scale(1); }
+  50% { filter: brightness(1.38); transform: scale(1.1); }
+}
+@keyframes ring-sweep {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes bubble-rise {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.emoji-anim-bounce { animation: emoji-bounce 1.1s ease-in-out infinite; display: inline-flex; }
+.emoji-anim-spin { animation: emoji-spin 2.8s linear infinite; display: inline-flex; }
+.emoji-anim-pulse { animation: emoji-pulse 1.2s ease-in-out infinite; display: inline-flex; }
+.emoji-anim-wiggle { animation: emoji-wiggle 0.7s ease-in-out infinite; display: inline-flex; }
+.emoji-anim-float { animation: emoji-float 2s ease-in-out infinite; display: inline-flex; }
+.emoji-anim-rainbow { animation: emoji-rainbow 2.6s linear infinite; display: inline-flex; }
+.emoji-anim-shake { animation: emoji-shake 0.45s ease-in-out infinite; display: inline-flex; }
+.emoji-anim-flash { animation: emoji-flash 0.9s ease-in-out infinite; display: inline-flex; }
+
+.nitro-ring-gold {
+  background: linear-gradient(120deg, #e8b84b, #f7df94, #c98a1e, #e8b84b);
+  background-size: 260% 260%;
+  animation: ring-sweep 4s ease infinite;
+}
+.nitro-ring-aurora {
+  background: linear-gradient(120deg, #5b7cfa, #39b8a3, #7a6bf0, #5b7cfa);
+  background-size: 260% 260%;
+  animation: ring-sweep 5s ease infinite;
+}
+.nitro-ring-sunset {
+  background: linear-gradient(120deg, #f07148, #e8b84b, #d85b7a, #f07148);
+  background-size: 260% 260%;
+  animation: ring-sweep 4.5s ease infinite;
+}
+.nitro-ring-emerald {
+  background: linear-gradient(120deg, #2fb880, #76e3b0, #1f8a6e, #2fb880);
+  background-size: 260% 260%;
+  animation: ring-sweep 4.2s ease infinite;
+}
+.nitro-ring-prism {
+  background: linear-gradient(120deg, #699bf7, #e8b84b, #df72a0, #45c4b0, #699bf7);
+  background-size: 320% 320%;
+  animation: ring-sweep 5.5s linear infinite;
+}
+
+.speech-bubble-enter {
+  animation: bubble-rise 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emoji-anim-bounce,
+  .emoji-anim-spin,
+  .emoji-anim-pulse,
+  .emoji-anim-wiggle,
+  .emoji-anim-float,
+  .emoji-anim-rainbow,
+  .emoji-anim-shake,
+  .emoji-anim-flash,
+  .nitro-ring-gold,
+  .nitro-ring-aurora,
+  .nitro-ring-sunset,
+  .nitro-ring-emerald,
+  .nitro-ring-prism {
+    animation: none;
+  }
+}
