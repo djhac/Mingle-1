@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { AvatarConfig, EmoteType } from '../types.ts';
 import { createContactShadowTexture } from './textures.ts';
+import {
+  detectSoftwareGl,
+  makeGlassMaterial,
+  upgradeObject3DToStandard,
+} from './graphicsPipeline.ts';
 
 export interface AvatarRig {
   root: THREE.Group;
@@ -94,13 +99,13 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
     roughness: 0.4,
     metalness: 0.05,
   });
-  const lensMat = new THREE.MeshPhysicalMaterial({
+  const lensMat = makeGlassMaterial({
     color: '#5b8cff',
-    roughness: 0.08,
-    metalness: 0.3,
-    clearcoat: 1,
-    transparent: true,
-    opacity: 0.78,
+    tint: '#3c78ff',
+    thickness: 0.22,
+    transmission: 0.82,
+    ior: 1.56,
+    isSoftwareGl: detectSoftwareGl(),
   });
 
   // Ground contact shadow + subtle speaking/proximity ring
@@ -581,6 +586,15 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
 
   bodyGroup.position.y = 0.22;
   root.add(bodyGroup, headGroup, leftHand, rightHand, guitarGroup, ringBoxGroup);
+
+  upgradeObject3DToStandard(root, {
+    isSoftwareGl: detectSoftwareGl(),
+    upgradeGeometry: true,
+    upgradeMaterials: true,
+    enableShadows: true,
+    isAvatar: true,
+    skipObjects: new Set<THREE.Object3D>([shadow, ringMesh]),
+  });
 
   const dispose = () => {
     root.traverse((obj) => {

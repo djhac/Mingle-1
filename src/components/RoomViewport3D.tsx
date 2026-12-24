@@ -108,19 +108,17 @@ import {
   type StudioTransformMode,
 } from './WorldStudioPanel.tsx';
 
-const isSoftwareGl = (() => {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-})();
+import {
+  configureSoftShadows,
+  createPostProcessPipeline,
+  createSceneParticleSystem,
+  detectSoftwareGl,
+  upgradeObject3DToStandard,
+  type PostProcessPipeline,
+  type SceneParticleSystem,
+} from '../three/graphicsPipeline.ts';
+
+const isSoftwareGl = detectSoftwareGl();
 
 const EMOTES: { id: EmoteType; label: string; glyph: string }[] = [
   { id: 'wave', label: 'Wave', glyph: '👋' },
@@ -820,10 +818,11 @@ export function RoomViewport3D({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = initialPalette.exposure;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth || 800, container.clientHeight || 500);
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const initPixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    const initW = Math.max(container.clientWidth || 800, 1);
+    const initH = Math.max(container.clientHeight || 500, 1);
+    renderer.setPixelRatio(initPixelRatio);
+    renderer.setSize(initW, initH);
     container.appendChild(renderer.domElement);
 
     const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -834,18 +833,42 @@ export function RoomViewport3D({
     const hemiLight = new THREE.HemisphereLight(initialPalette.hemiSky, initialPalette.hemiGround, initialPalette.hemiIntensity);
     const sunLight = new THREE.DirectionalLight(initialPalette.sunColor, initialPalette.sunIntensity);
     sunLight.position.set(14, 24, 16);
-    sunLight.castShadow = !isSoftwareGl;
-    sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.left = -58;
-    sunLight.shadow.camera.right = 58;
-    sunLight.shadow.camera.top = 58;
-    sunLight.shadow.camera.bottom = -58;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.02;
+    configureSoftShadows(renderer, sunLight, isSoftwareGl, { mapSize: 2048, radius: 3.6, frustum: 62 });
 
     const rimLight = new THREE.DirectionalLight(initialPalette.rimColor, initialPalette.rimIntensity);
     rimLight.position.set(-14, 10, -14);
     scene.add(hemiLight, sunLight, rimLight);
+
+    const postProcess: PostProcessPipeline = createPostProcessPipeline({
+      renderer,
+      scene,
+      camera,
+      width: initW,
+      height: initH,
+      mood: roomStateRef.current.mood,
+      theme: roomStateRef.current.theme,
+      isSoftwareGl,
+    });
+    let ambientParticles: SceneParticleSystem | null = null;
+    const rebuildParticles = (theme: RoomTheme, mood: LightingMood) => {
+      if (ambientParticles) {
+        scene.remove(ambientParticles.points);
+        ambientParticles.dispose();
+        ambientParticles = null;
+      }
+      const isLarge = theme === 'world' || theme === 'city' || theme === 'mountain';
+      const spread = theme === 'world' ? 190 : theme === 'city' ? 120 : theme === 'mountain' ? 92 : 28;
+      ambientParticles = createSceneParticleSystem({
+        count: theme === 'world' ? 280 : isLarge ? 190 : 95,
+        spreadX: spread,
+        spreadZ: spread,
+        minY: 0.45,
+        maxY: isLarge ? 16 : 6.2,
+        mood,
+        theme,
+      });
+      scene.add(ambientParticles.points);
+    };
 
     const envHolder = new THREE.Group();
     const propsHolder = new THREE.Group();
@@ -1626,6 +1649,8 @@ export function RoomViewport3D({
       }
       rimLight.color.set(p.rimColor);
       rimLight.intensity = p.rimIntensity;
+      scene.environmentIntensity =
+        mood === 'day' ? 0.45 : mood === 'sunset' ? 0.28 : mood === 'twilight' ? 0.2 : 0.12;
       renderer.toneMappingExposure = p.exposure;
       for (const om of oceanMaterials) updateOceanMood(om, mood);
       if (skyMaterial) updateSkyDomeMood(skyMaterial, mood);
@@ -1633,12 +1658,25 @@ export function RoomViewport3D({
         updateMountainMood(mood, mistMaterials, emissiveTargets, starsMaterial);
       }
       updateWorldMoodFn?.(mood);
+      postProcess.applyMood(mood, theme);
+      ambientParticles?.applyMood(mood, theme);
     };
 
     const rebuildEnv = (state: RoomState) => {
       disposeWorldVideo();
       clearGroup(envHolder);
       const built = buildRoomEnvironment(state.theme, maxAniso, state.mood);
+      const skipSet = new Set<THREE.Object3D>();
+      if (built.cinemaScreenMesh) skipSet.add(built.cinemaScreenMesh);
+      if (built.cinemaDoorMesh) skipSet.add(built.cinemaDoorMesh);
+      upgradeObject3DToStandard(built.group, {
+        isSoftwareGl,
+        maxAniso,
+        skipObjects: skipSet,
+        upgradeGeometry: true,
+        upgradeMaterials: true,
+        enableShadows: true,
+      });
       envHolder.add(built.group);
       animatedWater = built.animatedWater;
       oceanMaterials = built.oceanMaterials ?? [];
@@ -1661,6 +1699,7 @@ export function RoomViewport3D({
       groundHeightAt = built.groundHeightAt;
       envTick = built.onTick;
       flickerLights = built.flickerLights.map((light) => ({ light, base: light.intensity }));
+      rebuildParticles(state.theme, state.mood);
       applyMood(state.theme, state.mood);
       if (state.theme === 'world') {
         syncCinemaScreen(cinemaStateRef.current);
@@ -1673,6 +1712,13 @@ export function RoomViewport3D({
       flames = [];
       for (const prop of props) {
         const built = buildRoomProp(prop, maxAniso);
+        upgradeObject3DToStandard(built.group, {
+          isSoftwareGl,
+          maxAniso,
+          upgradeGeometry: true,
+          upgradeMaterials: true,
+          enableShadows: true,
+        });
         propsHolder.add(built.group);
         if (built.flame) flames.push(built.flame);
       }
@@ -1997,9 +2043,12 @@ export function RoomViewport3D({
     const ro = new ResizeObserver(() => {
       const w = Math.max(container.clientWidth, 1);
       const h = Math.max(container.clientHeight, 1);
+      const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(pr);
       renderer.setSize(w, h);
+      postProcess.resize(w, h, pr);
     });
     ro.observe(container);
 
@@ -2287,6 +2336,7 @@ export function RoomViewport3D({
 
       // Per-environment animated updates (e.g. Rooftop Café street traffic loop)
       envTick?.(t);
+      ambientParticles?.update(t, dt);
       // Custom GLSL ocean waves (1 uniform float write per frame — zero CPU mesh stalls!)
       for (const om of oceanMaterials) {
         om.uniforms.uTime.value = t;
@@ -2482,7 +2532,7 @@ export function RoomViewport3D({
         camera.lookAt(focusX, focusY, focusZ);
       }
 
-      renderer.render(scene, camera);
+      postProcess.render();
 
       // Update projected DOM nametags & speech bubbles at ~20Hz
       if (now - lastTagUpdate > 50 && mountRef.current) {
@@ -2567,6 +2617,12 @@ export function RoomViewport3D({
       clearGroup(propsHolder);
       clearGroup(celebrationHolder);
       for (const vis of peerVisuals.values()) vis.rig.dispose();
+      if (ambientParticles) {
+        scene.remove(ambientParticles.points);
+        ambientParticles.dispose();
+        ambientParticles = null;
+      }
+      postProcess.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
@@ -3000,7 +3056,7 @@ export function RoomViewport3D({
 
       {/* Floating Contextual Interact Prompt (Sit / Campfire Guitar / Chess / Ping Pong) */}
       {(nearInteract || isSitting) && hudOpen && !studioOpen && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-25 pointer-events-auto">
+        <div className="absolute bottom-44 left-1/2 -translate-x-1/2 z-25 pointer-events-auto">
           <button
             type="button"
             onClick={handleInteract}

@@ -43,13 +43,13 @@ export function getMoodPalette(theme: RoomTheme, mood: LightingMood): MoodPalett
       fog: theme === 'arcade' ? '#303b54' : '#b7d0e8',
       fogDensity: 0.009,
       sunColor: '#fff4dc',
-      sunIntensity: 2.0,
+      sunIntensity: 1.65,
       hemiSky: '#c7e2ff',
-      hemiGround: '#756352',
-      hemiIntensity: 1.0,
+      hemiGround: '#635345',
+      hemiIntensity: 0.72,
       rimColor: '#98c4ff',
-      rimIntensity: 0.6,
-      exposure: 1.08,
+      rimIntensity: 0.45,
+      exposure: 0.92,
     };
   }
   if (mood === 'sunset') {
@@ -58,28 +58,28 @@ export function getMoodPalette(theme: RoomTheme, mood: LightingMood): MoodPalett
       fog: '#9e6253',
       fogDensity: 0.012,
       sunColor: '#ffc07a',
-      sunIntensity: 2.1,
-      hemiSky: '#f2a47c',
-      hemiGround: '#3d3138',
-      hemiIntensity: 0.85,
+      sunIntensity: 1.55,
+      hemiSky: '#e89d78',
+      hemiGround: '#33282e',
+      hemiIntensity: 0.62,
       rimColor: '#7a8fff',
-      rimIntensity: 0.75,
-      exposure: 1.1,
+      rimIntensity: 0.55,
+      exposure: 0.9,
     };
   }
   if (mood === 'night') {
     return {
-      sky: theme === 'arcade' ? '#131625' : '#121829',
-      fog: theme === 'arcade' ? '#131625' : '#121829',
+      sky: theme === 'arcade' ? '#131625' : '#0f1524',
+      fog: theme === 'arcade' ? '#131625' : '#0f1524',
       fogDensity: 0.014,
-      sunColor: '#9db8ff',
-      sunIntensity: 0.95,
-      hemiSky: '#3b4e8a',
-      hemiGround: '#241e21',
-      hemiIntensity: 0.72,
-      rimColor: '#e8b84b',
-      rimIntensity: 0.65,
-      exposure: 1.06,
+      sunColor: '#8ba8f5',
+      sunIntensity: 0.62,
+      hemiSky: '#2f4075',
+      hemiGround: '#191418',
+      hemiIntensity: 0.45,
+      rimColor: '#d9a742',
+      rimIntensity: 0.42,
+      exposure: 0.82,
     };
   }
   return {
@@ -87,13 +87,13 @@ export function getMoodPalette(theme: RoomTheme, mood: LightingMood): MoodPalett
     fog: '#232a42',
     fogDensity: 0.011,
     sunColor: '#ffd49e',
-    sunIntensity: 1.5,
-    hemiSky: '#6b85c2',
-    hemiGround: '#3d2f28',
-    hemiIntensity: 0.84,
+    sunIntensity: 1.15,
+    hemiSky: '#5c76b0',
+    hemiGround: '#30251f',
+    hemiIntensity: 0.58,
     rimColor: '#699bf7',
-    rimIntensity: 0.75,
-    exposure: 1.1,
+    rimIntensity: 0.52,
+    exposure: 0.88,
   };
 }
 

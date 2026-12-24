@@ -2,21 +2,19 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { animateRecRoomAvatar, buildRecRoomAvatar, type AvatarRig } from '../three/avatarBuilder.ts';
+import {
+  configureSoftShadows,
+  createPostProcessPipeline,
+  createSceneParticleSystem,
+  createSubdividedCylinder,
+  detectSoftwareGl,
+  makeEmissiveMaterial,
+  makeGlassMaterial,
+  makePBRMaterial,
+} from '../three/graphicsPipeline.ts';
 import type { AvatarConfig, EmoteType } from '../types.ts';
 
-const isSoftwareGl = (() => {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-})();
+const isSoftwareGl = detectSoftwareGl();
 
 export function AvatarPreview3D({
   avatar,
@@ -55,13 +53,12 @@ export function AvatarPreview3D({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.FogExp2(bgHex, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(
-      38,
-      Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1),
-      0.1,
-      50
-    );
+    const initW = Math.max(container.clientWidth, 1);
+    const initH = Math.max(container.clientHeight, 1);
+
+    const camera = new THREE.PerspectiveCamera(38, initW / initH, 0.1, 50);
     camera.position.set(0, 1.48, 3.85);
     camera.lookAt(0, 1.0, 0);
 
@@ -69,31 +66,79 @@ export function AvatarPreview3D({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth || 320, container.clientHeight || 320);
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(initW, initH);
     container.appendChild(renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight('#b5ceff', '#3a2d24', 0.9);
-    const key = new THREE.DirectionalLight('#fff2da', 1.75);
+    const hemi = new THREE.HemisphereLight('#b5ceff', '#3a2d24', 0.92);
+    const key = new THREE.DirectionalLight('#fff2da', 1.8);
     key.position.set(3, 5, 4);
-    key.castShadow = !isSoftwareGl;
-    const rim = new THREE.DirectionalLight('#6ea8fe', 0.9);
+    const rim = new THREE.DirectionalLight('#6ea8fe', 0.95);
     rim.position.set(-3, 3, -3);
     scene.add(hemi, key, rim);
 
-    // Subtle pedestal disc
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 1.05, 0.14, 32),
-      new THREE.MeshStandardMaterial({ color: '#242936', roughness: 0.48, metalness: 0.25 })
-    );
-    pedestal.position.y = -0.07;
-    pedestal.receiveShadow = true;
+    configureSoftShadows(renderer, key, isSoftwareGl, { mapSize: 1024, radius: 3.6, frustum: 4.5 });
+
+    // Beveled procedural PBR pedestal with glass inlay + emissive halo trim
+    const pedestalGeo = createSubdividedCylinder(0.95, 1.08, 0.16, 48, 2);
+    const pedestalMat = makePBRMaterial({ color: '#242936', roughness: 0.36, metalness: 0.45, kind: 'metal' });
+    const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+    pedestal.position.y = -0.08;
+    pedestal.receiveShadow = !isSoftwareGl;
+    pedestal.castShadow = !isSoftwareGl;
     scene.add(pedestal);
+
+    const glassCapGeo = createSubdividedCylinder(0.88, 0.88, 0.024, 48, 1);
+    const glassCapMat = makeGlassMaterial({
+      color: '#dceeff',
+      tint: '#6ea8fe',
+      thickness: 0.18,
+      transmission: 0.72,
+      isSoftwareGl,
+    });
+    const glassCap = new THREE.Mesh(glassCapGeo, glassCapMat);
+    glassCap.position.y = 0.008;
+    scene.add(glassCap);
+
+    const glowRingGeo = new THREE.TorusGeometry(0.94, 0.016, 14, 64);
+    const glowRingMat = makeEmissiveMaterial({
+      color: '#a8ccff',
+      emissive: '#5b8cff',
+      intensity: 1.45,
+      isSoftwareGl,
+    });
+    const glowRing = new THREE.Mesh(glowRingGeo, glowRingMat);
+    glowRing.rotation.x = Math.PI / 2;
+    glowRing.position.y = -0.005;
+    scene.add(glowRing);
+
+    const particles = createSceneParticleSystem({
+      count: 42,
+      spreadX: 4.6,
+      spreadZ: 4.6,
+      minY: 0.05,
+      maxY: 2.9,
+      mood: 'twilight',
+      theme: 'arcade',
+    });
+    scene.add(particles.points);
+
+    const postProcess = createPostProcessPipeline({
+      renderer,
+      scene,
+      camera,
+      width: initW,
+      height: initH,
+      mood: 'twilight',
+      theme: 'arcade',
+      isSoftwareGl,
+      bloomScale: 0.72,
+    });
 
     const holder = new THREE.Group();
     scene.add(holder);
@@ -136,9 +181,12 @@ export function AvatarPreview3D({
       if (!container) return;
       const w = Math.max(container.clientWidth, 1);
       const h = Math.max(container.clientHeight, 1);
+      const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(pr);
       renderer.setSize(w, h);
+      postProcess.resize(w, h, pr);
     });
     ro.observe(container);
 
@@ -166,15 +214,18 @@ export function AvatarPreview3D({
     function tick() {
       if (stopped) return;
       const now = performance.now();
+      const t = now / 1000;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       if (!dragging) yaw += dt * 0.25;
       holder.rotation.y = yaw;
 
+      particles.update(t, dt);
+
       if (rig) {
         const s = stateRef.current;
-        const elapsed = s.emote ? now / 1000 - s.emoteStarted : 0;
-        animateRecRoomAvatar(rig, now / 1000, dt, {
+        const elapsed = s.emote ? t - s.emoteStarted : 0;
+        animateRecRoomAvatar(rig, t, dt, {
           moving: false,
           speaking: s.speaking,
           audioLevel: s.speaking ? 0.55 : 0,
@@ -183,7 +234,7 @@ export function AvatarPreview3D({
         });
       }
 
-      renderer.render(scene, camera);
+      postProcess.render();
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
     }
@@ -198,6 +249,14 @@ export function AvatarPreview3D({
       renderer.domElement.removeEventListener('pointermove', onMove);
       renderer.domElement.removeEventListener('pointerup', onUp);
       if (rig) rig.dispose();
+      pedestalGeo.dispose();
+      pedestalMat.dispose();
+      glassCapGeo.dispose();
+      glassCapMat.dispose();
+      glowRingGeo.dispose();
+      glowRingMat.dispose();
+      particles.dispose();
+      postProcess.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

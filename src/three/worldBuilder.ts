@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CinemaState, LightingMood } from '../types.ts';
 import type { CityCollider, CityFountainDrop } from './cityBuilder.ts';
 import { createOceanMesh, createSkyDome } from './oceanShader.ts';
+import { createInstancedFoliageSystem } from './graphicsPipeline.ts';
 
 export interface WorldTeleportSpot {
   id: 'plaza' | 'cinema' | 'fairground' | 'boardwalk' | 'park';
@@ -537,7 +538,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
   const groundPoolMat = new THREE.MeshBasicMaterial({
     map: createLightPoolTexture(),
     transparent: true,
-    opacity: mood === 'day' ? 0.04 : mood === 'sunset' ? 0.28 : 0.45,
+    opacity: mood === 'day' ? 0.02 : mood === 'sunset' ? 0.09 : mood === 'twilight' ? 0.12 : 0.15,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
@@ -630,7 +631,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
   }
 
-  const plazaLight = new THREE.PointLight('#ffdca0', 55, 65, 1.3);
+  const plazaLight = new THREE.PointLight('#ffdca0', 18, 55, 1.5);
   plazaLight.position.set(0, 10, 0);
   group.add(plazaLight);
 
@@ -836,7 +837,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
   cityColliders.push({ x: -14.5, z: -83, halfW: 1.9, halfD: 1.7 });
   cityColliders.push({ x: 0, z: -104, halfW: 24.4, halfD: 12.6 });
 
-  const cinemaLight = new THREE.PointLight('#ff9b6b', 45, 58, 1.3);
+  const cinemaLight = new THREE.PointLight('#ff9b6b', 16, 48, 1.5);
   cinemaLight.position.set(0, 9, -81);
   group.add(cinemaLight);
 
@@ -1087,7 +1088,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
   });
 
-  const fairLight = new THREE.PointLight('#ff9ac2', 65, 95, 1.2);
+  const fairLight = new THREE.PointLight('#ff9ac2', 22, 75, 1.5);
   fairLight.position.set(118, 18, -8);
   group.add(fairLight);
 
@@ -1192,7 +1193,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
     hillGazeboGroup.add(col);
   }
   group.add(hillGazeboGroup);
-  const hillLight = new THREE.PointLight('#ffdca0', 38, 42, 1.3);
+  const hillLight = new THREE.PointLight('#ffdca0', 14, 38, 1.5);
   hillLight.position.set(-118, hillTopY + 4.2, -12);
   group.add(hillLight);
 
@@ -1342,7 +1343,7 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
 
   const lampPoleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.16, 4.9, 7), ironMat, lampCoords.length);
   const lampBulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), lampBulbMat, lampCoords.length);
-  const lampPoolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(7.2, 7.2), groundPoolMat, lampCoords.length);
+  const lampPoolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.2, 5.2), groundPoolMat, lampCoords.length);
 
   lampCoords.forEach((lc, i) => {
     const gy = getWorldGroundHeight(lc.x, lc.z);
@@ -1415,6 +1416,18 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
   benchInst.computeBoundingSphere();
   group.add(benchInst);
 
+  // (e) GPU Wind-Sway Instanced Foliage (grass tufts, organic shrubs & wildflowers)
+  const instancedFoliage = createInstancedFoliageSystem({
+    getHeight: getWorldGroundHeight,
+    isBlocked: isWalkwayOrDistrict,
+    spread: 138,
+    grassCount: 950,
+    shrubCount: 210,
+    flowerCount: 340,
+    seed: 9021,
+  });
+  group.add(instancedFoliage.group);
+
   // ── 11. Dynamic Mood Updater & Per-Frame Animation Loop ─────────────────────
   const updateMood = (nextMood: LightingMood) => {
     for (const target of emissiveTargets) {
@@ -1427,13 +1440,15 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
               ? target.twilight
               : target.night;
     }
-    const poolAlpha = nextMood === 'day' ? 0.03 : nextMood === 'sunset' ? 0.28 : nextMood === 'twilight' ? 0.44 : 0.56;
+    const poolAlpha = nextMood === 'day' ? 0.02 : nextMood === 'sunset' ? 0.09 : nextMood === 'twilight' ? 0.12 : 0.15;
     for (const pm of poolMaterials) pm.opacity = poolAlpha;
     starsMaterial.opacity = nextMood === 'night' ? 0.96 : nextMood === 'twilight' ? 0.55 : 0.0;
   };
   updateMood(mood);
 
   const onTick = (t: number) => {
+    instancedFoliage.update(t);
+
     // 1. Giant Ferris Wheel slow majestic rotation + keep all 12 cabins level
     const wheelAngle = t * 0.14;
     fwWheel.rotation.x = wheelAngle;
