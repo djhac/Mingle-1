@@ -100,11 +100,12 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
     metalness: 0.05,
   });
   const lensMat = makeGlassMaterial({
-    color: '#5b8cff',
-    tint: '#3c78ff',
-    thickness: 0.22,
-    transmission: 0.82,
-    ior: 1.56,
+    color: '#7ab0ff',
+    tint: '#4a88ff',
+    roughness: 0.05,
+    thickness: 0.08,
+    transmission: 0.86,
+    ior: 1.18,
     isSoftwareGl: detectSoftwareGl(),
   });
 
@@ -177,14 +178,19 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
     bowGroup.add(leftWing, rightWing, knot);
     bodyGroup.add(bowGroup);
   } else if (config.neckwear === 'scarf') {
-    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.068, 10, 26), trimMat);
+    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.062, 12, 28), trimMat);
     scarfRing.rotation.x = Math.PI / 2;
-    scarfRing.position.y = 0.78;
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.045), trimMat);
-    tail.position.set(0.16, 0.62, 0.28);
-    tail.rotation.z = -0.18;
-    tail.rotation.x = -0.12;
-    bodyGroup.add(scarfRing, tail);
+    scarfRing.position.y = 0.785;
+    // Drape scarf tail cleanly down the left chest so it never clips the torso or gold badge pin on the right
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.3, 0.042), trimMat);
+    tail.position.set(-0.145, 0.615, 0.345);
+    tail.rotation.z = 0.14;
+    tail.rotation.x = -0.14;
+    const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.05, 0.04), goldMat);
+    tailTip.position.set(-0.165, 0.455, 0.368);
+    tailTip.rotation.z = 0.14;
+    tailTip.rotation.x = -0.14;
+    bodyGroup.add(scarfRing, tail, tailTip);
   } else if (config.neckwear === 'chain') {
     const chain = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 8, 24), goldMat);
     chain.rotation.x = Math.PI / 2.2;
@@ -311,6 +317,7 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
   const rightEye = new THREE.Mesh(eyeGeo, darkMat);
   rightEye.position.set(0.125, 0.045, 0.325);
   rightEye.scale.set(0.95, config.eyeStyle === 'wink' ? 0.22 : eyeScaleY * 1.15, 0.5);
+  rightEye.userData.isWink = config.eyeStyle === 'wink';
   headGroup.add(leftEye, rightEye);
 
   // Eye glints
@@ -324,16 +331,21 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
 
   // Eyebrows
   for (const s of [-1, 1]) {
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.075, 4, 8), hairMat);
-    brow.rotation.z = Math.PI / 2 + s * (config.eyeStyle === 'cool' ? -0.18 : 0.08);
-    brow.position.set(s * 0.125, 0.145, 0.315);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.068, 8, 16), hairMat);
+    brow.rotation.z = Math.PI / 2 + s * (config.eyeStyle === 'cool' ? -0.16 : 0.1);
+    brow.position.set(s * 0.125, 0.142, 0.322);
     headGroup.add(brow);
   }
 
   // Animated talking mouth
-  const mouthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 10), darkMat);
-  mouthMesh.position.set(0, -0.095, 0.325);
-  mouthMesh.scale.set(1.25, 0.28, 0.45);
+  const mouthMat = new THREE.MeshStandardMaterial({
+    color: '#2d1f26',
+    roughness: 0.48,
+    metalness: 0.05,
+  });
+  const mouthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), mouthMat);
+  mouthMesh.position.set(0, -0.092, 0.332);
+  mouthMesh.scale.set(1.22, 0.3, 0.42);
   headGroup.add(mouthMesh);
 
   // Hair styles
@@ -424,11 +436,35 @@ export function buildRecRoomAvatar(config: AvatarConfig, seed = 0): AvatarRig {
     bar.position.set(0, 0.105, 0.36);
     headGroup.add(bar);
   } else if (config.eyewear === 'vrvisor') {
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.19, 0.14), lensMat);
-    visor.position.set(0, 0.055, 0.31);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.09), darkMat);
-    frame.position.set(0, 0.055, 0.27);
-    headGroup.add(frame, visor);
+    const visorGroup = new THREE.Group();
+    // Transparent sapphire glass pane positioned ahead of the eyes
+    const visorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.036), lensMat);
+    visorGlass.position.set(0, 0.05, 0.355);
+    visorGlass.userData.mingleSkipUpgrade = true;
+    // Sleek hollow beveled outer rim (top, bottom, left, right) so eyes read cleanly through the glass
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.026, 0.055), darkMat);
+    topBar.position.set(0, 0.135, 0.348);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.024, 0.055), darkMat);
+    botBar.position.set(0, -0.035, 0.348);
+    const accentLedMat = new THREE.MeshStandardMaterial({
+      color: '#6ce5ff',
+      emissive: '#3ad4ff',
+      emissiveIntensity: 1.25,
+      roughness: 0.22,
+      metalness: 0.2,
+    });
+    for (const s of [-1, 1]) {
+      const sideBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.185, 0.058), darkMat);
+      sideBar.position.set(s * 0.265, 0.05, 0.345);
+      const temple = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.055, 0.28), darkMat);
+      temple.position.set(s * 0.34, 0.05, 0.19);
+      temple.rotation.y = s * 0.24;
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.018), accentLedMat);
+      led.position.set(s * 0.282, 0.05, 0.358);
+      visorGroup.add(sideBar, temple, led);
+    }
+    visorGroup.add(topBar, botBar, visorGlass);
+    headGroup.add(visorGroup);
   } else if (config.eyewear === 'starshades') {
     for (const s of [-1, 1]) {
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.115), goldMat);
@@ -784,6 +820,9 @@ export function animateRecRoomAvatar(
   }
   const targetEyeY = blinking ? 0.12 : 1.0;
   rig.leftEye.scale.y = THREE.MathUtils.damp(rig.leftEye.scale.y, targetEyeY * 1.1, 22, dt);
+  if (!rig.rightEye.userData.isWink) {
+    rig.rightEye.scale.y = THREE.MathUtils.damp(rig.rightEye.scale.y, targetEyeY * 1.1, 22, dt);
+  }
 
   // Speaking / Proposal golden glow ring beneath avatar
   const ringMat = rig.ringMesh.material as THREE.MeshBasicMaterial;

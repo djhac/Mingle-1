@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { CinemaState, LightingMood } from '../types.ts';
 import type { CityCollider, CityFountainDrop } from './cityBuilder.ts';
 import { createOceanMesh, createSkyDome } from './oceanShader.ts';
-import { createInstancedFoliageSystem } from './graphicsPipeline.ts';
+import { createInstancedFoliageSystem, detectSoftwareGl } from './graphicsPipeline.ts';
+import { buildSnowGlobe2027 } from './snowGlobeBuilder.ts';
+import { buildGrandCinema } from './cinemaBuilder.ts';
 
 export interface WorldTeleportSpot {
   id: 'plaza' | 'cinema' | 'fairground' | 'boardwalk' | 'park';
@@ -15,15 +17,15 @@ export interface WorldTeleportSpot {
 }
 
 export const WORLD_TELEPORT_SPOTS: WorldTeleportSpot[] = [
-  { id: 'plaza', label: 'Central Plaza', hint: 'Spawn hub & fountain', x: 0, z: 18.5, yaw: 0, icon: '⛲' },
-  { id: 'cinema', label: 'Grand Cinema', hint: 'Big screen & red carpet', x: 0, z: -53.5, yaw: 0, icon: '🎬' },
+  { id: 'plaza', label: 'Central Plaza', hint: '2027 snow globe hub', x: 0, z: 18.5, yaw: 0, icon: '❄️' },
+  { id: 'cinema', label: 'Grand Cinema', hint: 'Art-Deco movie palace', x: 0, z: -53.5, yaw: 0, icon: '🎬' },
   { id: 'fairground', label: 'Amusement Park', hint: 'Ferris wheel & carousel', x: 70, z: -10, yaw: -Math.PI / 2, icon: '🎡' },
   { id: 'boardwalk', label: 'Boardwalk & Pier', hint: 'Ocean waves & beach', x: 0, z: 118, yaw: Math.PI, icon: '🌊' },
   { id: 'park', label: 'Hillside Park', hint: 'Lantern lookout & gazebo', x: -104, z: -12, yaw: Math.PI / 2, icon: '🏮' },
 ];
 
 export const WORLD_CINEMA_PORTAL = { x: 0, z: -87.5, radius: 7.5 };
-export const WORLD_CINEMA_SCREEN_POS = { x: 0, y: 11.2, z: -91.4 };
+export const WORLD_CINEMA_SCREEN_POS = { x: 0, y: 13.7, z: -91.26 };
 
 export const WORLD_INTERACT_SPOTS = [
   { id: 'ferris', x: 120, z: -20, radius: 11, label: 'Admire Giant Ferris Wheel' },
@@ -555,41 +557,10 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
   innerRing.position.set(0, 0.115, 0);
   group.add(innerRing);
 
-  // Grand multi-tier Fountain at (0, 0)
-  const fStone = new THREE.MeshStandardMaterial({ color: '#ded6c9', roughness: 0.72 });
-  const fWater = new THREE.MeshPhysicalMaterial({ color: '#39b6d4', roughness: 0.12, metalness: 0.08, transparent: true, opacity: 0.88, clearcoat: 1 });
-  const fBasin = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 7.1, 0.85, 32), fStone);
-  fBasin.position.y = 0.42;
-  fBasin.castShadow = true;
-  fBasin.receiveShadow = true;
-  const fPool = new THREE.Mesh(new THREE.CylinderGeometry(6.1, 6.1, 0.12, 32), fWater);
-  fPool.position.y = 0.82;
-  const fPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 3.8, 18), fStone);
-  fPillar.position.y = 1.9;
-  const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.15, 0.58, 24), fStone);
-  fBowl.position.y = 3.55;
-  const fTopJet = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.2, 16), fWater);
-  fTopJet.position.y = 4.9;
-  const fountainGroup = new THREE.Group();
-  fountainGroup.name = 'Central Fountain';
-  fountainGroup.userData.studioBuiltinId = 'env_central_fountain';
-  fountainGroup.add(fBasin, fPool, fPillar, fBowl, fTopJet);
-  group.add(fountainGroup);
-  cityColliders.push({ x: 0, z: 0, halfW: 6.4, halfD: 6.4 });
-
-  // Animated fountain droplets
-  const dropGeo = new THREE.SphereGeometry(0.22, 8, 6);
-  const dropMat = new THREE.MeshBasicMaterial({ color: '#b8f3ff', transparent: true, opacity: 0.82 });
-  for (let i = 0; i < 16; i++) {
-    const drop = new THREE.Mesh(dropGeo, dropMat);
-    group.add(drop);
-    fountainDrops.push({
-      mesh: drop,
-      phase: i / 16,
-      angle: (i / 16) * Math.PI * 2,
-      speed: 0.65 + (i % 3) * 0.12,
-    });
-  }
+  // Hero 2027 Wooden Cabin Snow Globe centerpiece at (0, 0) facing +Z toward Central Plaza spawn
+  const snowGlobe = buildSnowGlobe2027(mood, detectSoftwareGl());
+  group.add(snowGlobe.group);
+  cityColliders.push({ x: 0, z: 0, halfW: 7.4, halfD: 8.1 });
 
   // Plaza glowing string-light festoon poles
   const poleRingR = 23.5;
@@ -708,138 +679,20 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
   cinemaPlaza.receiveShadow = true;
   group.add(cinemaPlaza);
 
-  const cinemaBodyMat = new THREE.MeshStandardMaterial({ color: '#f0e2cc', roughness: 0.72 });
-  const cinemaTrimMat = new THREE.MeshStandardMaterial({ color: '#8f2536', roughness: 0.55 });
-  const cinemaSlateMat = new THREE.MeshStandardMaterial({ color: '#24293a', roughness: 0.62 });
-  const neonPinkMat = new THREE.MeshStandardMaterial({ color: '#ff7ea8', emissive: '#ff4280', emissiveIntensity: 1.4, roughness: 0.2 });
+  // Shared glowing gold emissive retained for Fairground Ferris Wheel & Carousel
   const neonGoldMat = new THREE.MeshStandardMaterial({ color: '#ffe078', emissive: '#f5b82e', emissiveIntensity: 1.5, roughness: 0.2 });
-  registerEmissive(neonPinkMat, 0.35, 1.45, 2.0, 2.4);
   registerEmissive(neonGoldMat, 0.35, 1.45, 2.0, 2.4);
 
-  // Main Art-Deco Cinema Hall grouped at (0, 0, -104) so rotating orbits its center cleanly
-  const cinemaGroup = new THREE.Group();
-  cinemaGroup.name = 'Grand Cinema';
-  cinemaGroup.userData.studioBuiltinId = 'env_grand_cinema';
-  cinemaGroup.position.set(0, 0, -104);
-  group.add(cinemaGroup);
-
-  const cinemaMain = new THREE.Mesh(new THREE.BoxGeometry(48, 19.5, 24), cinemaBodyMat);
-  cinemaMain.position.set(0, 9.75, 0);
-  cinemaMain.castShadow = true;
-  cinemaMain.receiveShadow = true;
-  const cinemaCrown = new THREE.Mesh(new THREE.BoxGeometry(50, 2.2, 25.5), cinemaSlateMat);
-  cinemaCrown.position.set(0, 20.4, 0);
-  const cinemaTower = new THREE.Mesh(new THREE.BoxGeometry(24, 5.4, 14), cinemaTrimMat);
-  cinemaTower.position.set(0, 23.6, 0.5);
-  const cinemaGoldCap = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.7, 15), goldMat);
-  cinemaGoldCap.position.set(0, 26.4, 0.5);
-  cinemaGroup.add(cinemaMain, cinemaCrown, cinemaTower, cinemaGoldCap);
-
-  // Pilaster columns flanking front facade
-  for (const px of [-21, -13, 13, 21]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.8, 19.5, 1.4), cinemaTrimMat);
-    pil.position.set(px, 9.75, 12.2);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 17.5, 0.25), neonGoldMat);
-    strip.position.set(px, 9.75, 13.0);
-    cinemaGroup.add(pil, strip);
-  }
-
-  // Grand projecting Neon Marquee canopy
-  const marqueeRoof = new THREE.Mesh(new THREE.BoxGeometry(24, 2.6, 7.6), cinemaSlateMat);
-  marqueeRoof.position.set(0, 4.9, 15.0);
-  const marqueeTrim = new THREE.Mesh(new THREE.BoxGeometry(24.5, 0.38, 8.0), neonGoldMat);
-  marqueeTrim.position.set(0, 6.25, 15.0);
-  const marqueeSignTex = createMarqueeSignTexture('MINGLE CINEMA', 'LIVE SYNCED SCREENINGS', '#261422', '#e8b84b', '#ff6d9a', maxAniso);
-  const marqueeFront = new THREE.Mesh(
-    new THREE.PlaneGeometry(22.5, 2.3),
-    new THREE.MeshBasicMaterial({ map: marqueeSignTex })
-  );
-  marqueeFront.position.set(0, 4.9, 18.86);
-  cinemaGroup.add(marqueeRoof, marqueeTrim, marqueeFront);
-
-  // Chasing marquee bulbs along canopy underside edge
-  const cinemaBulbs: THREE.Mesh[] = [];
-  for (let i = -10; i <= 10; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), neonGoldMat);
-    b.position.set(i * 1.1, 3.55, 18.6);
-    cinemaGroup.add(b);
-    cinemaBulbs.push(b);
-  }
-
-  // Monumental Outdoor Big-Screen mounted prominently above the marquee (wired to synced CinemaState!)
-  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(20.8, 11.8, 0.9), cinemaSlateMat);
-  screenFrame.position.set(0, 12.6, 12.1);
-  const screenGlowTrim = new THREE.Mesh(new THREE.BoxGeometry(21.2, 12.2, 0.2), neonPinkMat);
-  screenGlowTrim.position.set(0, 12.6, 11.85);
-  const cinemaScreenCanvas = document.createElement('canvas');
-  cinemaScreenCanvas.width = 1024;
-  cinemaScreenCanvas.height = 576;
-  drawCinemaScreenIdle(cinemaScreenCanvas, null);
-  const cinemaScreenTexture = new THREE.CanvasTexture(cinemaScreenCanvas);
-  cinemaScreenTexture.colorSpace = THREE.SRGBColorSpace;
-  cinemaScreenTexture.anisotropy = Math.min(8, maxAniso);
-  const cinemaScreenMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(19.6, 11.0),
-    new THREE.MeshBasicMaterial({ map: cinemaScreenTexture })
-  );
-  cinemaScreenMesh.position.set(0, 12.6, 12.62);
-  cinemaGroup.add(screenFrame, screenGlowTrim, cinemaScreenMesh);
-
-  // Lobby Double Glass Doors (clickable & press E to open synced Cinema Room)
-  const doorGroup = new THREE.Group();
-  const doorGlowMat = new THREE.MeshStandardMaterial({
-    color: '#ffe5a3',
-    emissive: '#ffbc5e',
-    emissiveIntensity: 1.0,
-    roughness: 0.2,
-    metalness: 0.3,
+  // Architectural Art-Deco Grand Palace Cinema, plush velvet carpet & octagonal ticket kiosk
+  const cinema = buildGrandCinema({
+    mood,
+    maxAniso,
+    isSoftwareGl: detectSoftwareGl(),
+    drawScreenIdle: drawCinemaScreenIdle,
   });
-  registerEmissive(doorGlowMat, 0.35, 1.0, 1.3, 1.6);
-  const doorBacking = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.8, 0.5), doorGlowMat);
-  doorBacking.position.set(0, 1.9, 12.05);
-  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(9.4, 4.2, 0.4), goldMat);
-  doorFrame.position.set(0, 2.1, 11.9);
-  doorGroup.add(doorFrame, doorBacking);
-  cinemaGroup.add(doorGroup);
-
-  // Ticket booth & sweeping red carpet
-  const carpetGroup = new THREE.Group();
-  carpetGroup.name = 'Cinema Red Carpet';
-  carpetGroup.userData.studioBuiltinId = 'env_cinema_carpet';
-  carpetGroup.position.set(0, 0, -77.5);
-  const carpet = new THREE.Mesh(
-    new THREE.BoxGeometry(9.2, 0.08, 28),
-    new THREE.MeshStandardMaterial({ color: '#9c1f35', roughness: 0.88 })
-  );
-  carpet.position.set(0, 0.13, 0);
-  carpet.receiveShadow = true;
-  carpetGroup.add(carpet);
-  for (const sx of [-4.9, 4.9]) {
-    for (let z = -66; z >= -86; z -= 5) {
-      const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.15, 8), goldMat);
-      stanchion.position.set(sx, 0.65, z + 77.5);
-      carpetGroup.add(stanchion);
-    }
-  }
-  group.add(carpetGroup);
-
-  const ticketGroup = new THREE.Group();
-  ticketGroup.name = 'Cinema Ticket Booth';
-  ticketGroup.userData.studioBuiltinId = 'env_ticket_booth';
-  ticketGroup.position.set(-14.5, 0, -83);
-  const ticketBooth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 2.8), cinemaTrimMat);
-  ticketBooth.position.set(0, 1.5, 0);
-  const ticketRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.6, 4), goldMat);
-  ticketRoof.rotation.y = Math.PI / 4;
-  ticketRoof.position.set(0, 3.8, 0);
-  ticketGroup.add(ticketBooth, ticketRoof);
-  group.add(ticketGroup);
-  cityColliders.push({ x: -14.5, z: -83, halfW: 1.9, halfD: 1.7 });
-  cityColliders.push({ x: 0, z: -104, halfW: 24.4, halfD: 12.6 });
-
-  const cinemaLight = new THREE.PointLight('#ff9b6b', 16, 48, 1.5);
-  cinemaLight.position.set(0, 9, -81);
-  group.add(cinemaLight);
+  group.add(cinema.cinemaGroup, cinema.carpetGroup, cinema.ticketGroup);
+  cityColliders.push({ x: -14.5, z: -83, halfW: 2.1, halfD: 2.1 });
+  cityColliders.push({ x: 0, z: -104, halfW: 25.4, halfD: 13.0 });
 
   // ── 7. Amusement Park / Fairground District (East, (114, -10)) ──────────────
   const fairGround = new THREE.Mesh(
@@ -1443,11 +1296,15 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
     const poolAlpha = nextMood === 'day' ? 0.02 : nextMood === 'sunset' ? 0.09 : nextMood === 'twilight' ? 0.12 : 0.15;
     for (const pm of poolMaterials) pm.opacity = poolAlpha;
     starsMaterial.opacity = nextMood === 'night' ? 0.96 : nextMood === 'twilight' ? 0.55 : 0.0;
+    snowGlobe.updateMood(nextMood);
+    cinema.updateMood(nextMood);
   };
   updateMood(mood);
 
   const onTick = (t: number) => {
     instancedFoliage.update(t);
+    snowGlobe.update(t);
+    cinema.update(t);
 
     // 1. Giant Ferris Wheel slow majestic rotation + keep all 12 cabins level
     const wheelAngle = t * 0.14;
@@ -1462,19 +1319,11 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
       const ch = carouselHorses[i];
       ch.mesh.position.y = 2.6 + Math.sin(t * 2.8 + ch.phase) * 0.46;
     }
-
-    // 3. Cinema neon marquee gentle bulb chase shimmer
-    const chase = Math.floor(t * 5) % cinemaBulbs.length;
-    for (let i = 0; i < cinemaBulbs.length; i++) {
-      const dist = Math.abs(i - chase);
-      const s = dist === 0 || dist === 1 ? 1.28 : 0.92;
-      cinemaBulbs[i].scale.setScalar(s);
-    }
   };
 
   const updateCinemaBanner = (state: CinemaState | null) => {
-    drawCinemaScreenIdle(cinemaScreenCanvas, state);
-    cinemaScreenTexture.needsUpdate = true;
+    drawCinemaScreenIdle(cinema.cinemaScreenCanvas, state);
+    cinema.cinemaScreenTexture.needsUpdate = true;
   };
 
   return {
@@ -1487,10 +1336,10 @@ export function buildMingleWorld(mood: LightingMood, maxAniso: number): WorldBui
     flickerLights,
     cityColliders,
     fountainDrops,
-    cinemaDoorMesh: doorGroup,
-    cinemaScreenMesh,
-    cinemaScreenCanvas,
-    cinemaScreenTexture,
+    cinemaDoorMesh: cinema.doorGroup,
+    cinemaScreenMesh: cinema.cinemaScreenMesh,
+    cinemaScreenCanvas: cinema.cinemaScreenCanvas,
+    cinemaScreenTexture: cinema.cinemaScreenTexture,
     groundHeightAt: getWorldGroundHeight,
     onTick,
     updateMood,

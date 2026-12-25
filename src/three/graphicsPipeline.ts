@@ -626,9 +626,10 @@ function tryUpgradeGeometry(mesh: THREE.Mesh, geo: THREE.BufferGeometry, isAvata
     if (cSegs >= 8 && rSegs >= 16) return null;
     const upgraded = new THREE.CapsuleGeometry(
       Number(p.radius ?? 0.5),
-      Number(p.length ?? 1),
+      Number(p.height ?? p.length ?? 1),
       Math.max(8, cSegs),
-      Math.max(16, rSegs)
+      Math.max(16, rSegs),
+      Math.max(1, Number(p.heightSegments ?? 1))
     );
     upgraded.userData.mingleUpgraded = true;
     return upgraded;
